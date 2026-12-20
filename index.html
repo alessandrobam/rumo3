@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Rumo 3 — Agent Orchestration Pilot</title>
+<script src="https://cdn.jsdelivr.net/npm/@azure/msal-browser@3/lib/msal-browser.min.js"></script>
+<style>
+:root{--bg:#0d1117;--panel:#161b22;--panel2:#1c2330;--line:#2b3444;--text:#e8edf5;--muted:#94a3b8;--accent:#f59e0b;--accent2:#38bdf8;--ok:#34d399;--bad:#f87171;--warn:#fbbf24}
+*{box-sizing:border-box}body{margin:0;font-family:Inter,ui-sans-serif,system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:radial-gradient(1000px 500px at 80% -10%,#26324d,transparent),var(--bg);color:var(--text)}
+header{display:flex;justify-content:space-between;gap:16px;align-items:center;padding:18px 22px;border-bottom:1px solid var(--line);position:sticky;top:0;background:rgba(13,17,23,.92);backdrop-filter:blur(8px);z-index:5}
+.logo{font-size:26px;font-weight:900;letter-spacing:-.03em}.logo span{color:var(--accent)}.tag{color:var(--muted);font-size:13px;margin-top:2px}
+main{max-width:1240px;margin:0 auto;padding:20px}.grid{display:grid;grid-template-columns:300px 1fr;gap:16px}@media(max-width:860px){.grid{grid-template-columns:1fr}header{align-items:flex-start;flex-direction:column}}
+.card{background:linear-gradient(180deg,var(--panel2),var(--panel));border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:16px;box-shadow:0 10px 30px rgba(0,0,0,.25)}
+h1{font-size:30px;margin:0 0 6px;letter-spacing:-.03em}h2{font-size:16px;margin:0 0 12px}h3{font-size:14px;margin:0 0 6px}.muted{color:var(--muted);font-size:13px;line-height:1.5}.small{font-size:12px;color:var(--muted)}
+button{border:1px solid var(--line);background:#222b3a;color:var(--text);border-radius:10px;padding:8px 11px;cursor:pointer;font:inherit;font-size:13px}button:hover{border-color:#46536b}button.primary{background:var(--accent);border-color:var(--accent);color:#1a1200;font-weight:800}button.blue{background:var(--accent2);border-color:var(--accent2);color:#06202e;font-weight:800}button.danger{color:#fecaca}
+input,select,textarea{width:100%;background:#0f141d;border:1px solid var(--line);color:var(--text);border-radius:10px;padding:9px;font:inherit;font-size:13px}textarea{min-height:110px;resize:vertical}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.spread{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}
+.badge{display:inline-block;padding:3px 8px;border-radius:999px;font-size:11px;font-weight:800;background:#263145;color:#cbd5e1}.badge.stalled{background:rgba(248,113,113,.16);color:#fecaca}.badge.approved,.badge.done{background:rgba(52,211,153,.16);color:#a7f3d0}.badge.proposed,.badge.needs_review{background:rgba(251,191,36,.16);color:#fde68a}.badge.running{background:rgba(56,189,248,.16);color:#bae6fd}
+.goalbtn{width:100%;text-align:left;margin-bottom:8px;padding:12px}.goalbtn.active{border-color:var(--accent);background:#2a2113}
+.action{border-top:1px solid var(--line);padding:12px 0}.action:first-of-type{border-top:0}.title{font-weight:750}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}@media(max-width:700px){.kpis{grid-template-columns:repeat(2,1fr)}}.kpi{background:#111722;border:1px solid var(--line);border-radius:14px;padding:12px}.kpi b{font-size:24px;display:block}
+.log{font-size:12.5px;color:var(--muted);line-height:1.65}.log b{color:var(--text)}code{background:#0f141d;border:1px solid var(--line);padding:1px 5px;border-radius:6px}
+details{margin-top:10px}summary{cursor:pointer;color:var(--accent2);font-size:13px}.notice{border-left:3px solid var(--accent);padding-left:12px}
+</style></head><body>
+<header><div><div class="logo">RUMO <span>3</span></div><div class="tag">Agent orchestration pilot · invite agents into a goal · human approves</div></div>
+<div class="row"><button class="blue" id="odBtn" onclick="connectOneDrive()">Connect OneDrive mailbox</button><span class="small" id="odStatus">Mailbox: manual import</span><button onclick="exportState()">Export state JSON</button><button onclick="resetPilot()">Reset pilot</button></div></header>
+<main><div class="grid">
+<aside>
+ <section class="card"><h2>Goal rooms</h2><div id="goals"></div>
+ <details><summary>Create goal room</summary><div style="display:grid;gap:8px;margin-top:10px">
+ <input id="newGoalTitle" placeholder="Goal title, e.g. Properly maintain my house">
+ <textarea id="newGoalOutcome" placeholder="Outcome: what does success look like?"></textarea>
+ <button class="primary" onclick="createGoal()">Create goal</button></div></details></section>
+ <section class="card"><h2>Invited agents</h2><div id="agents"></div>
+ <details><summary>Invite an agent</summary><div style="display:grid;gap:8px;margin-top:10px">
+ <input id="agentName" placeholder="Agent name, e.g. Muse">
+ <select id="agentKind"><option value="chat">Chat agent (context-pack handoff)</option><option value="local_mcp">Local MCP agent</option><option value="api_model">API model (resident)</option><option value="remote_relay">Remote relay agent</option></select>
+ <button class="blue" onclick="inviteAgent()">Invite with propose-only scopes</button>
+ <div class="small">Default scopes: read context, propose actions, update own actions, attach artifacts, request approval. No send / spend / share / delete.</div>
+ </div></details></section>
+ <section class="card"><h2>How the loop works</h2><div class="muted">1. Invite an agent into a goal.<br>2. Export its context pack.<br>3. Agent returns proposals/results JSON.<br>4. Import it here.<br>5. Approve, reject, or gate exact content.<br>6. Rumo logs everything and flags stalls.</div></section>
+</aside>
+<section>
+ <div class="card"><div class="spread"><div><h1 id="goalTitle"></h1><div class="muted" id="goalOutcome"></div></div><span class="badge" id="goalBadge"></span></div>
+ <div class="kpis" style="margin-top:14px" id="kpis"></div></div>
+ <div class="card"><div class="spread"><h2>Approval inbox</h2><span class="small">Proposals enter the queue only after your yes.</span></div><div id="inbox"></div></div>
+ <div class="card"><h2>Shared queue</h2><div id="queue"></div>
+ <details><summary>Add action manually</summary><div style="display:grid;gap:8px;margin-top:10px">
+ <input id="actionTitle" placeholder="Action title"><div class="row"><select id="actionOwner" style="flex:1"></select><select id="actionGate" style="flex:1"><option value="none">Gate: none</option><option value="approve_before_contact">Approve before contact</option><option value="approve_before_spend">Approve before spend</option><option value="approve_before_share">Approve before share</option></select></div>
+ <button class="primary" onclick="addAction()">Add approved action</button></div></details></div>
+ <div class="card"><h2>Context pack</h2><p class="muted">Give this to an invited agent. It contains the goal contract, queue, agents, rules, and recent activity — not your whole life.</p>
+ <div class="row"><button class="blue" onclick="copyPack()">Copy context pack</button><button onclick="downloadPack()">Download context-pack.json</button></div>
+ <details><summary>Preview</summary><textarea id="packPreview" readonly style="margin-top:10px;min-height:220px"></textarea></details></div>
+ <div class="card"><h2>Import agent result</h2><p class="muted">Automatic when OneDrive is connected: Rumo polls the mailbox inbox, imports new agent results, and files them under processed/. Manual paste remains as a fallback.</p>
+ <textarea id="resultInput" placeholder='{"agent":"Muse","proposals":[{"title":"...","owner":"Muse","gate":"none","rationale":"..."}],"results":[],"approvalRequests":[]}'></textarea>
+ <div class="row" style="margin-top:8px"><button class="primary" onclick="importResult()">Import result</button><button onclick="loadSampleResult()">Load sample Muse result</button></div>
+ <div class="small" id="importMsg" style="margin-top:8px"></div></div>
+ <div class="card"><h2>Activity log</h2><div class="log" id="log"></div></div>
+</section></div></main>
+<script>
+const KEY='rumo3-pilot-v1';
+const seed=()=>({activeGoal:'house',goals:[{id:'house',title:'Properly maintain my house',outcome:'The Mundelein townhome stays safe and in good repair year-round; nothing silently rots until it becomes expensive. Affordable options first.',why:'Family home and major asset; deferred maintenance compounds.',constraints:['Vendors by text/email only, never calls','Affordable options first; show numbers and assumptions','No agent contacts, spends, books, or shares private data without explicit approval'],nonGoals:['Basement finishing (separate goal)'],context:['Lennar-built townhome, built 2022, bought second-hand; moved in around Aug 2026','Only the 10-year structural warranty remains','Crossings of Mundelein HOA; check HOA vs owner responsibilities before paying privately','Unknowns: HVAC/water-heater age, detector dates, filter size, sump presence']}],
+agents:[{id:'ali',name:'Ali',kind:'human',scopes:['owner']},{id:'muse',name:'Muse',kind:'chat',scopes:['read_context','propose_actions','update_own_actions','attach_artifacts','request_approval'],expires:'90 days'}],
+actions:[
+{id:'a1',goal:'house',title:'Pest-control quotes',owner:'Muse',state:'stalled',gate:'approve_before_contact',note:'Preventative service. Quotes stalled since fall 2026: Anderson never sent pricing, Westshore form pending, Lake Cook email unsent.',created:'2026-09-29'},
+{id:'a2',goal:'house',title:'Confirm HOA vs owner maintenance responsibilities',owner:'Muse',state:'proposed',gate:'none',note:'Read-only research before paying anyone for exterior items.',created:'2026-12-20'},
+{id:'a3',goal:'house',title:'Draft seasonal checklist for a 2022 Lennar townhome',owner:'Muse',state:'proposed',gate:'none',note:'Northern Illinois, winter first. Ali approves the list.',created:'2026-12-20'},
+{id:'a4',goal:'house',title:'Photograph furnace, water-heater, and detector labels',owner:'Ali',state:'proposed',gate:'none',note:'About 5 minutes. Unblocks service intervals and filter size.',created:'2026-12-20'}],
+approvals:[],log:[{t:'2026-12-20',text:'<b>Goal room created:</b> Properly maintain my house.'},{t:'2026-12-20',text:'<b>Invite accepted:</b> Muse joined with propose-only scopes.'},{t:'2026-12-20',text:'<b>Stall detected:</b> pest-control quotes have no next action.'}]});
+let S; try{S=JSON.parse(localStorage.getItem(KEY))||seed()}catch(e){S=seed()}
+const $=id=>document.getElementById(id); const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const goal=()=>S.goals.find(g=>g.id===S.activeGoal)||S.goals[0];
+const actions=()=>S.actions.filter(a=>a.goal===goal().id);
+function save(){localStorage.setItem(KEY,JSON.stringify(S));render()}
+function log(text){S.log.unshift({t:new Date().toISOString().slice(0,10),text})}
+function badge(s){return `<span class="badge ${esc(s)}">${esc(s.replaceAll('_',' '))}</span>`}
+function render(){
+ $('goals').innerHTML=S.goals.map(g=>`<button class="goalbtn ${g.id===S.activeGoal?'active':''}" onclick="S.activeGoal='${g.id}';save()"><b>${esc(g.title)}</b><div class="small">${S.actions.filter(a=>a.goal===g.id&&a.state==='proposed').length} proposals · ${S.actions.filter(a=>a.goal===g.id&&a.state==='stalled').length} stalled</div></button>`).join('');
+ $('agents').innerHTML=S.agents.map(a=>`<div class="action"><div class="spread"><div><div class="title">${esc(a.name)}</div><div class="small">${esc(a.kind)} · ${esc((a.scopes||[]).join(', '))}${a.expires?' · expires '+esc(a.expires):''}</div></div>${a.id!=='ali'?`<button class="danger" onclick="revoke('${a.id}')">Revoke</button>`:badge('owner')}</div></div>`).join('');
+ const g=goal(),acts=actions(),prop=acts.filter(a=>a.state==='proposed'),queue=acts.filter(a=>a.state!=='proposed');
+ $('goalTitle').textContent=g.title;$('goalOutcome').textContent=g.outcome;$('goalBadge').textContent='Pilot goal room';
+ $('kpis').innerHTML=[[prop.length,'need approval'],[queue.filter(a=>['approved','running'].includes(a.state)).length,'in motion'],[acts.filter(a=>a.state==='stalled').length,'stalled'],[S.agents.length-1,'agents invited']].map(([n,l])=>`<div class="kpi"><b>${n}</b><span class="small">${l}</span></div>`).join('');
+ $('inbox').innerHTML=prop.length?prop.map(a=>`<div class="action"><div class="spread"><div><div class="title">${esc(a.title)}</div><div class="small">Owner: ${esc(a.owner)} · Gate: ${esc(a.gate)}<br>${esc(a.note||'')}</div></div>${badge(a.state)}</div><div class="row" style="margin-top:8px"><button class="primary" onclick="decide('${a.id}','approved')">Approve</button><button onclick="decide('${a.id}','rejected')">Reject</button></div></div>`).join(''):'<p class="muted">Inbox zero. Invite an agent or import a result to generate proposals.</p>';
+ $('queue').innerHTML=queue.length?queue.map(a=>`<div class="action"><div class="spread"><div><div class="title">${esc(a.title)}</div><div class="small">Owner: ${esc(a.owner)} · Gate: ${esc(a.gate)}<br>${esc(a.note||'')}</div>${a.result?`<div class="notice muted" style="margin-top:8px"><b>Result:</b> ${esc(a.result)}</div>`:''}</div>${badge(a.state)}</div><div class="row" style="margin-top:8px">${['approved','running','blocked','needs_review','done'].map(s=>`<button onclick="setState('${a.id}','${s}')">${s.replaceAll('_',' ')}</button>`).join('')}</div></div>`).join(''):'<p class="muted">No approved actions yet.</p>';
+ $('actionOwner').innerHTML=S.agents.map(a=>`<option>${esc(a.name)}</option>`).join('');
+ const approvals=S.approvals.filter(x=>x.goal===g.id&&x.state==='waiting');
+ if(approvals.length)$('inbox').innerHTML+=approvals.map((x,i)=>`<div class="action notice"><div class="title">Approval request: ${esc(x.title)}</div><div class="small">From ${esc(x.agent)} · exact content below · nothing happens until you approve</div><textarea readonly style="margin-top:8px">${esc(x.content)}</textarea><div class="row" style="margin-top:8px"><button class="primary" onclick="decideApproval(${S.approvals.indexOf(x)},'approved')">Approve exact content</button><button onclick="decideApproval(${S.approvals.indexOf(x)},'rejected')">Reject</button></div></div>`).join('');
+ $('log').innerHTML=S.log.slice(0,40).map(x=>`<div>${esc(x.t)} — ${x.text}</div>`).join('');
+ $('packPreview').value=JSON.stringify(contextPack(),null,2);
+}
+function decide(id,state){const a=S.actions.find(x=>x.id===id);a.state=state;log(`<b>${state==='approved'?'Approved':'Rejected'}:</b> ${esc(a.title)}.`);save()}
+function setState(id,state){const a=S.actions.find(x=>x.id===id);a.state=state;log(`<b>State changed:</b> ${esc(a.title)} → ${state}.`);save()}
+function decideApproval(i,state){const x=S.approvals[i];x.state=state;log(`<b>Approval ${state}:</b> ${esc(x.title)} (exact content reviewed).`);save()}
+function createGoal(){const title=$('newGoalTitle').value.trim();if(!title)return alert('Give the goal a title.');const id='g'+Date.now();S.goals.push({id,title,outcome:$('newGoalOutcome').value.trim()||'Define the outcome.',constraints:[],nonGoals:[],context:[]});S.activeGoal=id;log(`<b>Goal room created:</b> ${esc(title)}.`);save()}
+function inviteAgent(){const name=$('agentName').value.trim();if(!name)return alert('Name the agent.');S.agents.push({id:'ag'+Date.now(),name,kind:$('agentKind').value,scopes:['read_context','propose_actions','update_own_actions','attach_artifacts','request_approval'],expires:'90 days'});log(`<b>Agent invited:</b> ${esc(name)} with propose-only scopes.`);save()}
+function revoke(id){const a=S.agents.find(x=>x.id===id);S.agents=S.agents.filter(x=>x.id!==id);log(`<b>Invite revoked:</b> ${esc(a.name)}. Access cut immediately.`);save()}
+function addAction(){const title=$('actionTitle').value.trim();if(!title)return alert('Give the action a title.');S.actions.push({id:'a'+Date.now(),goal:goal().id,title,owner:$('actionOwner').value,state:'approved',gate:$('actionGate').value,note:'Added manually by Ali.',created:new Date().toISOString().slice(0,10)});log(`<b>Action added:</b> ${esc(title)}.`);save()}
+function contextPack(){const g=goal();return{schema:'rumo3.context-pack.v1',generatedAt:new Date().toISOString(),goal:{id:g.id,title:g.title,outcome:g.outcome,why:g.why||'',constraints:g.constraints||[],nonGoals:g.nonGoals||[],context:g.context||[]},agents:S.agents,actions:actions(),rules:['Propose, do not presume.','Never contact a person, spend money, book, share private data, or delete without explicit approval of exact content.','Return results as rumo3.agent-result.v1 JSON.','Cite sources for factual claims.'],recentActivity:S.log.slice(0,12)}}
+async function copyPack(){await navigator.clipboard.writeText(JSON.stringify(contextPack(),null,2));alert('Context pack copied. Paste it to your invited agent.')}
+function download(name,text){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:'application/json'}));a.download=name;a.click();URL.revokeObjectURL(a.href)}
+function downloadPack(){download('context-pack.json',JSON.stringify(contextPack(),null,2))}
+function exportState(){download('rumo3-state.json',JSON.stringify(S,null,2))}
+function resetPilot(){if(confirm('Reset the pilot to the seeded house goal?')){S=seed();save()}}
+function loadSampleResult(){$('resultInput').value=JSON.stringify({schema:'rumo3.agent-result.v1',agent:'Muse',proposals:[{title:'Get three pest-control quotes by email/text',owner:'Muse',gate:'approve_before_contact',rationale:'Revives the stalled action; drafts only until Ali approves exact outreach.'},{title:'Create winter maintenance checklist',owner:'Muse',gate:'none',rationale:'Seasonal, tailored to a 2022 townhome in northern Illinois.'}],results:[],approvalRequests:[{title:'Send pest-control quote email to Lake Cook',content:'Hi, I am looking for a quote for preventative pest control for a townhome in Mundelein (60060): inspection plus interior/exterior treatment. Please reply by text or email with pricing and availability. I cannot take phone calls during the day. Thanks, Ali'}]},null,2)}
+function applyResult(r){const agent=r.agent||'Agent';let n=0;
+ (r.proposals||[]).forEach(p=>{S.actions.push({id:'a'+Date.now()+Math.random().toString(16).slice(2),goal:goal().id,title:p.title,owner:p.owner||agent,state:'proposed',gate:p.gate||'none',note:p.rationale||p.note||'',created:new Date().toISOString().slice(0,10)});n++});
+ (r.results||[]).forEach(x=>{const a=S.actions.find(a=>a.id===x.actionId||a.title===x.title);if(a){a.result=x.summary||'';a.state='needs_review';n++}});
+ (r.approvalRequests||[]).forEach(x=>{S.approvals.push({goal:goal().id,agent,title:x.title,content:x.content,state:'waiting'});n++});
+ log(`<b>Agent result imported:</b> ${esc(agent)} submitted ${n} item(s) for review.`);save();return n}
+function importResult(){try{const n=applyResult(JSON.parse($('resultInput').value));$('importMsg').textContent=`Imported ${n} item(s). Review them in the approval inbox.`}catch(e){$('importMsg').textContent='Import failed: '+e.message}}
+// ---- OneDrive mailbox automation (Microsoft Graph) ----
+// Uses Ali's existing app registration. Requires this page's URL to be
+// registered as an SPA redirect URI and Files.ReadWrite consent.
+const OD={clientId:'17fa9b97-7341-49fe-be5c-50a8d1a1afbd',scopes:['Files.ReadWrite','User.Read'],msal:null,account:null,timer:null,houseId:null,inboxId:null,processedId:null,seen:JSON.parse(localStorage.getItem('rumo3-seen')||'[]')};
+function odStatus(t){const e=$('odStatus');if(e)e.textContent=t}
+async function odToken(){try{return (await OD.msal.acquireTokenSilent({scopes:OD.scopes,account:OD.account})).accessToken}catch(e){return (await OD.msal.acquireTokenPopup({scopes:OD.scopes})).accessToken}}
+async function graph(path,opts={}){const t=await odToken();const r=await fetch('https://graph.microsoft.com/v1.0'+path,{...opts,headers:{Authorization:'Bearer '+t,...(opts.headers||{})}});if(!r.ok)throw new Error('Graph '+r.status+': '+(await r.text()).slice(0,180));return r}
+async function graphJson(path,opts){return (await graph(path,opts)).json()}
+async function connectOneDrive(){
+ try{
+  if(!window.msal)throw new Error('MSAL library did not load (offline?)');
+  OD.msal=new msal.PublicClientApplication({auth:{clientId:OD.clientId,authority:'https://login.microsoftonline.com/common',redirectUri:location.origin+location.pathname},cache:{cacheLocation:'localStorage'}});
+  await OD.msal.initialize();
+  const accounts=OD.msal.getAllAccounts();
+  if(accounts.length){OD.account=accounts[0]}else{OD.account=(await OD.msal.loginPopup({scopes:OD.scopes})).account}
+  $('odBtn').textContent='OneDrive connected';odStatus('Mailbox: connected, checking…');
+  await resolveMailbox();await syncMailbox();
+  clearInterval(OD.timer);OD.timer=setInterval(syncMailbox,30000);
+  log('<b>Mailbox connected:</b> OneDrive auto-import is on (checks every 30s).');save();
+ }catch(e){odStatus('Mailbox: connection failed');alert('OneDrive connection failed: '+e.message+'\n\nLikely fix: register this page URL as an SPA redirect URI in the Azure app registration and grant Files.ReadWrite. Manual import still works.')}
+}
+async function resolveMailbox(){
+ const house=await graphJson('/me/drive/root:/Rumo3/house');
+ OD.houseId=house.id;
+ const kids=await graphJson(`/me/drive/items/${house.id}/children?$select=id,name,folder`);
+ for(const k of kids.value){if(k.name==='inbox')OD.inboxId=k.id;if(k.name==='processed')OD.processedId=k.id}
+ if(!OD.inboxId||!OD.processedId)throw new Error('Mailbox folders inbox/processed not found under Rumo3/house');
+}
+async function syncMailbox(){
+ if(!OD.account)return;
+ try{
+  const kids=await graphJson(`/me/drive/items/${OD.inboxId}/children?$select=id,name,file`);
+  let imported=0;
+  for(const f of kids.value){
+   if(!f.file||!f.name.endsWith('.json')||OD.seen.includes(f.id))continue;
+   const text=await (await graph(`/me/drive/items/${f.id}/content`)).text();
+   const n=applyResult(JSON.parse(text));imported+=n;
+   OD.seen.push(f.id);localStorage.setItem('rumo3-seen',JSON.stringify(OD.seen));
+   // file it under processed/ so the inbox stays clean
+   await graph(`/me/drive/items/${f.id}`,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({parentReference:{id:OD.processedId}})});
+  }
+  await pushContextPack();
+  odStatus('Mailbox: connected · last check '+new Date().toLocaleTimeString()+(imported?` · imported ${imported} item(s)`:' · no new results'));
+ }catch(e){odStatus('Mailbox: sync error — '+e.message.slice(0,90))}
+}
+async function pushContextPack(){
+ // Keep the mailbox pack current so agents always read fresh context.
+ await graph('/me/drive/root:/Rumo3/house/context-pack.json:/content',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(contextPack(),null,2)});
+}
+
+render();
+</script></body></html>
