@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Rumo — Build Your System</title>
+<style>
+:root{--bg:#0b1020;--panel:#131a30;--panel2:#1a2340;--text:#f4f6ff;--muted:#a9b3d6;--accent:#6ee7a0;--accent2:#7cc7ff;--warn:#ffd166;--bad:#ff7a90;--border:#2a3560}
+*{box-sizing:border-box}body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;background:radial-gradient(1000px 500px at 80% -10%,#20306b,transparent),var(--bg);color:var(--text)}
+.wrap{max-width:980px;margin:0 auto;padding:20px 16px 48px}
+header{display:flex;justify-content:space-between;gap:16px;align-items:flex-start;flex-wrap:wrap}
+.logo{font-size:34px;font-weight:900;letter-spacing:.08em}.logo span{color:var(--accent)}
+.tag{color:var(--muted);margin-top:4px}.motto{font-size:22px;font-weight:800;margin:18px 0 4px}.sub{color:var(--muted);max-width:680px;line-height:1.45}
+button{border:1px solid var(--border);background:var(--panel2);color:var(--text);border-radius:999px;padding:10px 14px;font-weight:700;cursor:pointer}button:active{transform:scale(.98)}
+button.primary{background:var(--accent);color:#06220f;border-color:transparent}button.blue{background:var(--accent2);color:#062033;border-color:transparent}button.danger{background:#3a1830;color:#ffb3c1}button.ghost{background:transparent}
+.metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:20px 0}
+.metric,.card{background:linear-gradient(180deg,var(--panel2),var(--panel));border:1px solid var(--border);border-radius:20px;padding:16px;box-shadow:0 14px 34px rgba(0,0,0,.25)}
+.metric b{font-size:28px;display:block}.metric span{color:var(--muted);font-size:13px}
+.grid{display:grid;grid-template-columns:1.15fr .85fr;gap:16px}@media(max-width:760px){.grid{grid-template-columns:1fr}}
+h2{margin:4px 0 6px;font-size:20px}h3{margin:0 0 8px}.small{color:var(--muted);font-size:14px;line-height:1.45}
+.pill{display:inline-block;padding:4px 9px;border-radius:999px;background:#22305f;color:#cfe0ff;font-size:12px;font-weight:800;margin:2px 4px 2px 0}.pill.green{background:#123d27;color:#9ff0bd}.pill.yellow{background:#4a3a12;color:#ffe29a}.pill.red{background:#4a1f2b;color:#ffb3c1}
+.suggest{border:1px solid #35508f;background:linear-gradient(160deg,#1d2b57,#141c38);border-radius:24px;padding:18px;margin-top:12px}
+.evidence{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;margin:14px 0}.evidence div{background:rgba(255,255,255,.06);border-radius:14px;padding:10px}.evidence b{display:block}.evidence span{color:var(--muted);font-size:12px}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+.map{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:12px}.node{border:1px solid var(--border);background:#101936;border-radius:16px;padding:11px 12px;min-width:118px}.node b{display:block}.node span{color:var(--muted);font-size:12px}.arrow{color:var(--accent);font-weight:900}
+.ledger{max-height:360px;overflow:auto}.row{display:flex;justify-content:space-between;gap:12px;padding:11px 0;border-bottom:1px solid rgba(255,255,255,.08)}.row:last-child{border-bottom:0}.row span{color:var(--muted);font-size:13px;text-align:right}
+.ladder{display:grid;gap:8px;margin-top:12px}.rung{display:flex;justify-content:space-between;gap:10px;background:rgba(255,255,255,.05);border-radius:14px;padding:10px 12px}.rung span{color:var(--muted);font-size:13px}
+.exception{border-left:4px solid var(--warn);background:rgba(255,209,102,.07);border-radius:16px;padding:14px;margin-top:12px}
+.toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%) translateY(80px);background:#eafff1;color:#06220f;font-weight:800;border-radius:999px;padding:12px 16px;transition:.25s;z-index:5;max-width:92vw;text-align:center}.toast.show{transform:translateX(-50%)}
+input{width:100%;background:#0d1530;color:var(--text);border:1px solid var(--border);border-radius:14px;padding:12px;margin-top:10px}
+a{color:var(--accent2)}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div><div class="logo">RUMO<span>.</span></div><div class="tag">The system builder for individuals</div></div>
+  <div class="actions" style="margin:0"><button class="blue" onclick="simulateWeek()">Simulate a week</button><button class="ghost" onclick="resetDemo()">Reset</button></div>
+</header>
+
+<div class="motto">Build your system. Scale yourself.</div>
+<p class="sub">Rumo learns from your decisions, suggests which ones to automate, helps you set safe boundaries, and sends only exceptions back to you. Your judgment, compounded.</p>
+
+<section class="metrics">
+  <div class="metric"><b id="mOutcomes">6.0</b><span>outcomes / hour of your attention</span></div>
+  <div class="metric"><b id="mRules">1</b><span>active automation rules</span></div>
+  <div class="metric"><b id="mAuto">4</b><span>decisions automated safely</span></div>
+  <div class="metric"><b id="mExceptions">3</b><span>exceptions waiting for you</span></div>
+  <div class="metric"><b id="mSaved">35m</b><span>attention saved this week</span></div>
+</section>
+
+<div class="grid">
+<main>
+  <section class="card">
+    <h2>System suggestions</h2>
+    <p class="small">Patterns Rumo found in your decision ledger. Approve a boundary and the decision class graduates up the autonomy ladder.</p>
+    <div id="suggestionBox"></div>
+  </section>
+
+  <section class="card" style="margin-top:16px">
+    <h2>Exception inbox</h2>
+    <p class="small">Only what your system was not designed to decide. Swipe with buttons: do it, don't, do better, later.</p>
+    <div id="exceptionBox"></div>
+  </section>
+
+  <section class="card" style="margin-top:16px">
+    <h2>Your system map</h2>
+    <p class="small">Your company of one, growing as rules are promoted.</p>
+    <div class="map" id="systemMap"></div>
+  </section>
+</main>
+
+<aside>
+  <section class="card">
+    <h2>Autonomy ladder</h2>
+    <div class="ladder">
+      <div class="rung"><b>L0 Manual</b><span>you do it</span></div>
+      <div class="rung"><b>L1 Draft</b><span>agent prepares</span></div>
+      <div class="rung"><b>L2 Approve</b><span>you swipe yes/no</span></div>
+      <div class="rung"><b>L3 Auto + receipt</b><span>acts, undo window</span></div>
+      <div class="rung"><b>L4 Auto + report</b><span>weekly digest</span></div>
+      <div class="rung"><b>Never</b><span>sign / big spend / share</span></div>
+    </div>
+  </section>
+
+  <section class="card" style="margin-top:16px">
+    <h2>Decision ledger</h2>
+    <p class="small">Every choice becomes evidence. Patterns become rules.</p>
+    <div class="ledger" id="ledger"></div>
+  </section>
+</aside>
+</div>
+
+<p class="small" style="margin-top:18px">Prototype seeded with Ali's house goal. <a href="./">Back to Rumo 3 pilot</a></p>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+const seed = {
+  outcomes: 6.0, automated: 4, saved: 35,
+  rules: [{name:'Text/email only', level:'L3', detail:'Vendors never get a call request'}],
+  suggestions: [
+    {id:'quotes', title:'Automate vendor quote requests under $500?', pattern:'You approved 9 of 10 quote-request emails unchanged. The only edit you ever make is adding “text or email only.”', evidence:[['9 / 10','approved unchanged'],['0','regrets'],['$500','proposed cap'],['20m/wk','attention saved']], boundary:'Email/text only · 3 vendors max · no booking · no address sharing · receipt + undo', risk:'Low · reversible', saving:20, rule:{name:'Quote requests < $500', level:'L3', detail:'Auto-send, receipt + undo'}},
+    {id:'followup', title:'Auto-follow-up stalled vendors after 3 days?', pattern:'Pest control stalled since Sep 29 because nobody owned the next action. You approved every follow-up draft Rumo proposed.', evidence:[['5 / 5','follow-ups approved'],['3 days','stall threshold'],['2 max','follow-ups'],['15m/wk','attention saved']], boundary:'Polite template only · max 2 follow-ups · stop on reply · never negotiate price', risk:'Low · reversible', saving:15, rule:{name:'Stall follow-up · 3 days', level:'L3', detail:'Max 2, stop on reply'}},
+    {id:'decline', title:'Auto-decline quotes over your threshold?', pattern:'You rejected every quote above $400/yr and accepted the reasoning “too expensive” each time.', evidence:[['4 / 4','rejected over $400'],['$400/yr','learned threshold'],['Template','polite decline'],['10m/wk','attention saved']], boundary:'Decline only · no counter-offer · keep door open · log exact quote', risk:'Medium · opportunity cost', saving:10, rule:{name:'Decline quotes > $400', level:'L2→L3', detail:'Polite template, logged'}},
+    {id:'seasonal', title:'Create seasonal house playbook automatically?', pattern:'Winter checklist approved. Similar seasonal tasks recur every quarter and always need the same research pattern.', evidence:[['4×/yr','recurrence'],['1','checklist approved'],['Research','agent-owned'],['30m/qtr','attention saved']], boundary:'Draft only · no purchases · no scheduling without approval', risk:'Low · draft only', saving:8, rule:{name:'Seasonal playbook draft', level:'L1', detail:'Quarterly, draft only'}}
+  ],
+  exceptions: [
+    {id:'lake', title:'Send exact email to Lake Cook Pest Control?', body:'Outcome: preventative quote by email/text. Cost: $0. Risk: low. Exact content ready for release.', tag:'Exact-content gate'},
+    {id:'hoa', title:'Share HOA maintenance matrix with Muse?', body:'Blocked: HOA vs owner responsibility unknown. Sharing unlocks accurate planning. Sensitive document gate.', tag:'Share gate'},
+    {id:'basement', title:'Basement quotes: invite 3 contractors for site visits?', body:'Outcome: real pricing. Cost: your time at home. Risk: medium. Address sharing required.', tag:'Scheduling'}
+  ],
+  ledger: [
+    ['Approved quote-request email','unchanged · evidence +1'],
+    ['Rejected quote $520/yr','reason: too expensive'],
+    ['Edited vendor email','added text/email only'],
+    ['Approved winter checklist','seasonal pattern'],
+    ['Flagged pest-control stall','no next action']
+  ]
+};
+let state = load();
+function load(){ try{return JSON.parse(localStorage.getItem('rumo-system-demo')) || structuredClone(seed)}catch(e){return structuredClone(seed)} }
+function save(){ localStorage.setItem('rumo-system-demo', JSON.stringify(state)); render(); }
+function toast(msg){ const t=document.getElementById('toast'); t.textContent=msg; t.classList.add('show'); setTimeout(()=>t.classList.remove('show'),2600); }
+function render(){
+  document.getElementById('mOutcomes').textContent = state.outcomes.toFixed(1);
+  document.getElementById('mRules').textContent = state.rules.length;
+  document.getElementById('mAuto').textContent = state.automated;
+  document.getElementById('mExceptions').textContent = state.exceptions.length;
+  document.getElementById('mSaved').textContent = state.saved + 'm';
+  const s = state.suggestions[0];
+  document.getElementById('suggestionBox').innerHTML = s ? `
+    <div class="suggest">
+      <span class="pill green">Pattern found</span><span class="pill yellow">${s.risk}</span>
+      <h3 style="margin-top:10px">${s.title}</h3>
+      <p class="small">${s.pattern}</p>
+      <div class="evidence">${s.evidence.map(e=>`<div><b>${e[0]}</b><span>${e[1]}</span></div>`).join('')}</div>
+      <p class="small"><b style="color:var(--text)">Boundary:</b> ${s.boundary}</p>
+      <div class="actions">
+        <button class="primary" onclick="approveSuggestion()">Approve boundary</button>
+        <button onclick="betterSuggestion()">Do better</button>
+        <button class="danger" onclick="rejectSuggestion()">Don't automate</button>
+      </div>
+      <p class="small">${state.suggestions.length} suggestion(s) in queue · backtested against your past decisions</p>
+    </div>` : `<div class="suggest"><h3>System is learning</h3><p class="small">No new patterns yet. Simulate a week or clear exceptions to generate more evidence.</p></div>`;
+  const ex = state.exceptions[0];
+  document.getElementById('exceptionBox').innerHTML = ex ? `
+    <div class="exception">
+      <span class="pill yellow">${ex.tag}</span>
+      <h3 style="margin-top:10px">${ex.title}</h3>
+      <p class="small">${ex.body}</p>
+      <div class="actions">
+        <button class="primary" onclick="decideException('Do it')">Do it →</button>
+        <button class="danger" onclick="decideException('Don\\'t do it')">← Don't</button>
+        <button onclick="decideException('Do better')">Do better ↑</button>
+        <button class="ghost" onclick="decideException('Later')">Later ↓</button>
+      </div>
+    </div>` : `<div class="exception"><h3>Inbox zero</h3><p class="small">Your system handled the rest. Only exceptions reach you.</p></div>`;
+  const nodes = [
+    ['Ali','manager / designer'],['House goal','properly maintain'],['Muse','propose-only role'],['Quote playbook','3 vendors, email/text'],
+    ...state.rules.map(r=>[r.name, r.level+' · '+r.detail])
+  ];
+  document.getElementById('systemMap').innerHTML = nodes.map((n,i)=>`${i?'<span class="arrow">→</span>':''}<div class="node"><b>${n[0]}</b><span>${n[1]}</span></div>`).join('');
+  document.getElementById('ledger').innerHTML = state.ledger.slice().reverse().map(r=>`<div class="row"><b>${r[0]}</b><span>${r[1]}</span></div>`).join('');
+}
+function approveSuggestion(){
+  const s=state.suggestions.shift(); if(!s)return;
+  state.rules.push(s.rule); state.automated += 3; state.saved += s.saving; state.outcomes += 1.4;
+  state.ledger.push(['Rule promoted: '+s.rule.name, s.rule.level+' · boundary approved']);
+  save(); toast('Rule live. That decision class now runs inside your boundary.');
+}
+function rejectSuggestion(){
+  const s=state.suggestions.shift(); if(!s)return;
+  state.ledger.push(['Rejected automation: '+s.title,'kept human approval']);
+  save(); toast('Kept manual. Rumo learned a boundary, too.');
+}
+function betterSuggestion(){
+  const s=state.suggestions[0]; if(!s)return;
+  state.ledger.push(['Do better: '+s.title,'asked for tighter boundary']);
+  s.boundary += ' · review after 30 days';
+  save(); toast('Boundary tightened: 30-day review added.');
+}
+function decideException(choice){
+  const ex=state.exceptions.shift(); if(!ex)return;
+  state.ledger.push([choice+': '+ex.title,'exception decided']);
+  if(choice==='Do it'){ state.outcomes += .6; }
+  if(choice==='Later'){ state.exceptions.push(ex); }
+  save(); toast(choice==='Later' ? 'Snoozed. It will resurface if it stalls.' : 'Decision recorded. Pattern evidence updated.');
+}
+function simulateWeek(){
+  const gain = state.rules.length * 2;
+  state.automated += gain; state.saved += state.rules.length * 12; state.outcomes += state.rules.length * .8;
+  state.ledger.push(['Simulated week complete', gain+' decisions handled by system']);
+  if(state.exceptions.length < 2){
+    state.exceptions.push({id:'new'+Date.now(), title:'Vendor replied with $460/yr quote — accept, negotiate, or decline?', body:'Above your learned $400 threshold, below the $500 automation cap. This is exactly an exception.', tag:'Threshold exception'});
+  }
+  save(); toast('Week simulated: system handled routine work, exceptions surfaced.');
+}
+function resetDemo(){ state=structuredClone(seed); save(); toast('Demo reset.'); }
+render();
+</script>
+</body>
+</html>
